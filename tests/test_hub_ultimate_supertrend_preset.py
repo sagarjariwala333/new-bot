@@ -63,8 +63,16 @@ class TestUltimateSuperTrend(unittest.TestCase):
         self.assertEqual(sz["stop_basis"], "% of entry amount")
         self.assertTrue(sz["stop_on"] and sz["short_enter"])
         self.assertFalse(sz["counter"]["on"])
-        for k in ("hold", "sl", "trail", "be", "tp", "exit_when", "cooldown", "loss_limit", "shadow"):
+        for k in ("hold", "sl", "trail", "be", "tp", "cooldown", "loss_limit", "shadow"):
             self.assertEqual(p[k], {"on": False}, k)
+        # 2026-12-12 (owner): "Exit when" is part of the preset: RSI divergence on 3d, close and wait for a fresh signal
+        ew = p["exit_when"]
+        self.assertTrue(ew["on"])
+        self.assertTrue(ew["signal"].startswith("Divergence"))
+        self.assertEqual(ew["after"], "Close and wait for a fresh signal")
+        self.assertEqual(ew["div"]["keep"], 9)
+        self.assertEqual(ew["div"]["rsi"], {"on": True, "tf": "3d", "length": 14, "pivot": 5, "lookback": 60})
+        self.assertEqual([k for k, v in ew["div"].items() if isinstance(v, dict) and v.get("on")], ["rsi"])
 
     def test_the_real_plan_check_accepts_it_as_it_is(self):
         pr = copy.deepcopy(self.plan)

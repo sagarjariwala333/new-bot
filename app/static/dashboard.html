@@ -866,6 +866,7 @@
   <div class="field-grid" id="pair-fields"></div>
   <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;">
     <button id="pair-save">Save</button>
+    <button class="ghost" id="pair-open-hub" style="display:none;" onclick="openHubForPair('binance')">Edit the full plan (Strategy Hub)</button>
     <button class="ghost" onclick="document.getElementById('dlg-pair').close()">Cancel</button>
   </div>
   <div id="pair-msg" class="msg"></div>
@@ -875,6 +876,17 @@
      OKX pair edits, not duplicated per platform, since the confirmation
      UI itself is identical either way (only which save function it calls
      on confirm differs, set per-use via pendingSaveAction). -->
+<dialog id="dlg-edit-open">
+  <h2 id="edit-open-title" style="margin-top:0;">Edit this pair?</h2>
+  <p id="edit-open-text" class="sub" style="line-height:1.6;"></p>
+  <p class="sub" style="line-height:1.6;">This opens the running plan with every setting filled in. <b>Nothing changes</b> until you change a setting, press Save, and confirm the review.</p>
+  <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;">
+    <button id="edit-open-go" style="background:#1f5eff;">Open all settings</button>
+    <button class="ghost" id="edit-open-quick">Quick box (timeframe, margin)</button>
+    <button class="ghost" onclick="document.getElementById('dlg-edit-open').close()">Cancel</button>
+  </div>
+</dialog>
+
 <dialog id="dlg-pair-confirm">
   <h2>Confirm changes</h2>
   <p style="color:var(--muted); font-size:13px;">Review before applying - this cannot be un-clicked.</p>
@@ -949,6 +961,7 @@
   </select>
   <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;">
     <button id="okx-pair-save">Save</button>
+    <button class="ghost" id="okx-pair-open-hub" style="display:none;" onclick="openHubForPair('okx')">Edit the full plan (Strategy Hub)</button>
     <button class="ghost" onclick="document.getElementById('dlg-okx-pair').close()">Cancel</button>
   </div>
   <div id="okx-pair-msg" class="msg"></div>
@@ -957,7 +970,7 @@
 <script>
 const FIELD_META = {
   // Pair-level settings only (the strategy is built in the Strategy Hub tab). NOTHING is pre-filled - values come
-  // from the owner's confirmed Default Settings. Timeframe choices depend on the platform (OKX has no 8h candle).
+  // from the owner's confirmed Default Settings. Timeframe choices depend on the platform (OKX has no native 8h candle: the bot builds it from two 4h candles).
   timeframe:        { label: "Candle timeframe", type: "select", section: "Pair" },
   isolated_margin:  { label: "Isolated margin (exchange margin mode)", type: "checkbox", section: "Pair" },
   poll_seconds:     { label: "Poll interval (seconds)", type: "number", step: 1, section: "Operational" },
@@ -966,7 +979,7 @@ const FIELD_META = {
 };
 const TIMEFRAMES = {
   '':  ["1m","3m","5m","15m","30m","1h","2h","4h","6h","8h","12h","1d","3d","1w","1M"],
-  okx: ["1m","3m","5m","15m","30m","1h","2h","4h","6h","12h","1d"],   // OKX: native candles only, no 8h
+  okx: ["1m","3m","5m","15m","30m","1h","2h","4h","6h","8h","12h","1d"],   // OKX: native candles, plus 8h built from two 4h candles
 };
 // No strategy-specific field groups - every field is always
 // shown within its own section tab.
@@ -1096,7 +1109,7 @@ const HELP = {
   "card.tp3": ["TP 3", "The third take profit target.", "It is placed only after TP 2 is hit.", "", "", ""],
 
   // ---- Strategy Hub: Pair, Chart type ----
-  "timeframe": ["Timeframe", "The size of one candle, for example 1h means one candle is one hour.", "The strategy looks at the market once each time a candle closes. A bigger timeframe means fewer signals and fewer trades.", "OKX has no 8h candle.", "4h = one decision every 4 hours.", "Saved with the pair. Changing it changes every signal."],
+  "timeframe": ["Timeframe", "The size of one candle, for example 1h means one candle is one hour.", "The strategy looks at the market once each time a candle closes. A bigger timeframe means fewer signals and fewer trades.", "OKX has no native 8h candle: the bot builds it from two 4h candles (same 8h as Binance).", "4h = one decision every 4 hours.", "Saved with the pair. Changing it changes every signal."],
   "isolated": ["Isolated margin", "The margin mode set on the exchange for this pair.", "ON = Isolated: a trade can lose only the margin put into it. OFF = Cross: the whole account balance stands behind the trade.", "ON = Isolated. OFF = Cross.", "", "Saved with the pair."],
   "chart_type": ["Chart", "The kind of chart the signals are read from.", "Candles = normal candles. Heikin Ashi = smoothed candles. Renko = bricks that ignore time. Trades still go on the normal market.", "Candles, Heikin Ashi, Renko.", "", "The Candle colour indicator works only with Heikin Ashi or Renko. ADX, Choppiness and Volume always read the normal candles."],
   "renko_atr_length": ["Renko brick = ATR length", "Sets how big one Renko brick is.", "The brick size is the ATR (average candle movement) over this many candles.", "", "ATR length 14 = brick size is the 14-candle ATR.", "The bot builds Renko from closed candles. It is close to TradingView but not identical."],
@@ -1265,7 +1278,7 @@ const HELP = {
   "exit_after": ["After the close", "What the bot does after Exit when closes the trade.", "Wait: the bot stays flat. It enters only on a fresh entry signal: the same side waits until its signal has ended, even if mid-trend re-entry is allowed. Flip: the bot closes and also opens the other side, as in a flip (the flip wait applies).", "Close and wait for a fresh signal, or close and flip to the other side.", "", "Open trades are judged only by their own price action and these averages. Nothing else closes them."],
 
   // ---- Default Settings and the Add pair form ----
-  "pf.timeframe": ["Candle timeframe", "The size of one candle for the pair.", "The bot reads the market once each time a candle closes. This is the same timeframe as in the Strategy Hub, Pair.", "OKX has no 8h candle.", "4h = one decision every 4 hours.", "Changing it changes every signal."],
+  "pf.timeframe": ["Candle timeframe", "The size of one candle for the pair.", "The bot reads the market once each time a candle closes. This is the same timeframe as in the Strategy Hub, Pair.", "OKX has no native 8h candle: the bot builds it from two 4h candles (same 8h as Binance).", "4h = one decision every 4 hours.", "Changing it changes every signal."],
   "pf.isolated_margin": ["Isolated margin (exchange margin mode)", "The margin mode set on the exchange for the pair.", "ON = Isolated: a trade can lose only the margin put into it. OFF = Cross: the whole account balance stands behind the trade.", "ON = Isolated. OFF = Cross.", "", ""],
   "pf.poll_seconds": ["Poll interval (seconds)", "How often the bot wakes up to check the market.", "A new signal is acted on once per closed candle, no matter how often it wakes up.", "", "30 = the bot checks every 30 seconds.", "The lowest allowed is 5 seconds."],
   "pf.telegram_enabled": ["Telegram notifications", "Telegram messages about this pair.", "ON: the bot sends its messages for this pair to Telegram (for example trades and errors).", "ON = messages sent. OFF = no Telegram messages for this pair.", "", "Telegram must be set up on the server."],
@@ -1951,7 +1964,7 @@ function pairDetailHtml(acc, sym, pc, s) {
   // the pair's own buttons (unchanged)
   h += `<div style="${box}">
       <button class="small" onclick="viewLog('${acc.id}','${sym}')">Log</button>
-      <button class="small ghost" ${frozen ? 'disabled title="Frozen - unfreeze first"' : ''} onclick="openEditPair('${sym}')">Edit</button>
+      <button class="small ghost" ${frozen ? 'disabled title="Frozen - unfreeze first"' : ''} onclick="askEditPlan('binance','${acc.id}','${sym}')">✏️ Edit</button>
       ${pc.enabled
         ? `<button class="small danger" ${frozen ? 'disabled title="Frozen - unfreeze first"' : ''} onclick="stopPair('${acc.id}','${sym}')">Stop</button>`
         : `<button class="small" ${frozen ? 'disabled title="Frozen - unfreeze first"' : ''} onclick="startPair('${acc.id}','${sym}')">Start</button>`}
@@ -2288,11 +2301,13 @@ function confirmAndSave(originalValues, ns, saveFn) {
   const rows = computePairDiff(originalValues, updated);
   const diffBox = document.getElementById('pair-confirm-diff');
   if (!rows.length) {
-    diffBox.innerHTML = '<p style="color:var(--muted);">No fields were actually changed.</p>';
+    diffBox.innerHTML = '<p style="color:var(--muted);">No fields were actually changed. Nothing is saved and the pair is not restarted.</p>';
   } else {
     diffBox.innerHTML = `<table>${rows.join('')}</table>`;
   }
-  pendingConfirmedSave = saveFn;
+  // Nothing changed: there is nothing to apply, so Apply is hidden (a no-change save must never restart a pair).
+  document.getElementById('pair-confirm-apply-btn').style.display = rows.length ? '' : 'none';
+  pendingConfirmedSave = rows.length ? saveFn : null;
   document.getElementById('dlg-pair-confirm').showModal();
 }
 
@@ -2325,6 +2340,7 @@ document.getElementById('btn-add-pair').onclick = async () => {
   document.getElementById('pair-symbol').disabled = false;
   document.getElementById('pair-lock-banner').style.display = 'none';
   document.getElementById('pair-msg').className = 'msg';
+  document.getElementById('pair-open-hub').style.display = 'none';   // a brand-new pair has no plan to open yet
   buildPairFields({ ...defaults });   // pre-filled from the owner's confirmed defaults - editable per pair
   unlockFields('');  // fields start enabled for a brand-new pair - nothing live to protect
   document.getElementById('dlg-pair').showModal();
@@ -2341,6 +2357,7 @@ function openEditPair(sym) {
   document.getElementById('pair-msg').className = 'msg';
   buildPairFields(pc);
   lockFields('');
+  document.getElementById('pair-open-hub').style.display = '';   // editing an existing pair: the full plan is one tap away
   document.getElementById('dlg-pair').showModal();
 }
 
@@ -2457,7 +2474,7 @@ function renderOKXPairs() {
       <td>${baseV3Cell(s)}</td>
       <td style="white-space:nowrap;">
         <button class="small" onclick="viewOKXLog('${acc.id}','${sym}')">Log</button>
-        <button class="small ghost" ${frozen ? 'disabled title="Frozen - unfreeze first"' : ''} onclick="openEditOKXPair('${sym}')">Edit</button>
+        <button class="small ghost" ${frozen ? 'disabled title="Frozen - unfreeze first"' : ''} onclick="askEditPlan('okx','${acc.id}','${sym}')">✏️ Edit</button>
         ${pairs[sym].enabled
           ? `<button class="small danger" ${frozen ? 'disabled title="Frozen - unfreeze first"' : ''} onclick="stopOKXPair('${acc.id}','${sym}')">Stop</button>`
           : `<button class="small" ${frozen ? 'disabled title="Frozen - unfreeze first"' : ''} onclick="startOKXPair('${acc.id}','${sym}')">Start</button>`}
@@ -2568,6 +2585,7 @@ document.getElementById('btn-okx-add-pair').onclick = async () => {
   document.getElementById('okx-pair-msg').className = 'msg';
   buildPairFields({ ...defaults }, 'okx-pair-fields', 'okx');   // pre-filled from the owner's confirmed defaults
   unlockFields('okx');  // fields start enabled for a brand-new pair - nothing live to protect
+  document.getElementById('okx-pair-open-hub').style.display = 'none';   // a brand-new pair has no plan to open yet
   document.getElementById('dlg-okx-pair').showModal();
 };
 
@@ -2583,7 +2601,45 @@ function openEditOKXPair(sym) {
   document.getElementById('okx-pair-msg').className = 'msg';
   buildPairFields(pc, 'okx-pair-fields', 'okx');
   lockFields('okx');
+  document.getElementById('okx-pair-open-hub').style.display = '';   // editing an existing pair: the full plan is one tap away
   document.getElementById('dlg-okx-pair').showModal();
+}
+
+// Edit, step 1 of 2: ask first. "Open all settings" opens the Strategy Hub with this account + pair and the running plan
+// filled in. Step 2 is the Review screen when you press Save (it lists what you changed). Nothing is saved before that.
+async function askEditPlan(platform, accId, sym) {
+  const dlg = document.getElementById('dlg-edit-open');
+  const accName = (platform === 'okx' ? (typeof okxAccounts !== 'undefined' ? okxAccounts : []) : (typeof accounts !== 'undefined' ? accounts : []))
+    .filter(a => a.id === accId).map(a => a.name)[0] || '';
+  document.getElementById('edit-open-title').textContent = 'Edit ' + sym + '?';
+  let state = '';
+  try {
+    const st = await api((platform === 'okx' ? '/api/okx' : '/api') + `/status/${accId}/${sym}`);
+    state = st && st.status === 'IN_POSITION' ? ' A trade is open now: when you save you choose when the changes apply.' : (st && st.status ? ' No trade is open now (' + st.status + ').' : '');
+  } catch (e) { state = ''; }
+  document.getElementById('edit-open-text').textContent = (platform === 'okx' ? 'OKX' : 'Binance') + (accName ? ' · ' + accName : '') + ' · ' + sym + '.' + state;
+  document.getElementById('edit-open-go').onclick = () => { dlg.close(); openHubForPair(platform, accId, sym); };
+  document.getElementById('edit-open-quick').onclick = () => { dlg.close(); platform === 'okx' ? openEditOKXPair(sym) : openEditPair(sym); };
+  dlg.showModal();
+}
+
+// One tap from a pair's small Edit box to the full plan: the Strategy Hub opens with this account and pair already
+// chosen and the saved plan loaded, so nothing has to be picked or keyed again.
+async function openHubForPair(platform, accId, symArg) {
+  const sym = symArg || (platform === 'okx' ? editingOKXPairSymbol : editingPairSymbol);
+  const acc = accId ? { id: accId } : (platform === 'okx' ? currentOKXAccount() : currentAccount());
+  if (!sym || !acc) return;
+  const small = document.getElementById(platform === 'okx' ? 'dlg-okx-pair' : 'dlg-pair');
+  if (small && small.open) small.close();
+  switchMainTab('hub');
+  if (platform === 'okx' && !okxAccounts.length) await loadOKXAccounts();
+  hubPopulateAccounts();
+  document.getElementById('hub-acct-select').value = platform + '::' + acc.id;
+  hubAccountChosen();
+  document.getElementById('hub-pair-select').value = sym;
+  await hubPairChosen(sym);
+  const box = document.getElementById('hub-state');
+  if (box && box.scrollIntoView) box.scrollIntoView({ block: 'center' });
 }
 
 function readOKXPairPayload() {
@@ -2631,8 +2687,9 @@ document.getElementById('okx-pair-save').onclick = async () => {
     const rows = computeOKXPairDiff(editingOKXPairOriginalValues, updated);
     const diffBox = document.getElementById('pair-confirm-diff');
     diffBox.innerHTML = rows.length ? `<table>${rows.join('')}</table>`
-      : '<p style="color:var(--muted);">No fields were actually changed.</p>';
-    pendingConfirmedSave = doSaveOKXPair;
+      : '<p style="color:var(--muted);">No fields were actually changed. Nothing is saved and the pair is not restarted.</p>';
+    document.getElementById('pair-confirm-apply-btn').style.display = rows.length ? '' : 'none';
+    pendingConfirmedSave = rows.length ? doSaveOKXPair : null;
     document.getElementById('dlg-pair-confirm').showModal();
   } else {
     await doSaveOKXPair();  // brand-new pair - no diff to confirm, nothing live to protect
@@ -4140,18 +4197,35 @@ function hubAccountChosen() {
   hubRefresh();
 }
 
+let hubBaseline = null;           // the plan as it was loaded for the chosen pair (to list what you changed at Review)
+let hubPlanLoadFailed = false;   // true while the saved plan of the chosen pair could not be read
 async function hubPairChosen(sym) {
   const ch = hubChosenAccount();
   document.getElementById('hub-msg').className = 'msg';
-  if (!ch || !sym) { hubKey = null; hubSavedPair = null; return; }
+  hubBaseline = null;
+  if (!ch || !sym) { hubKey = null; hubSavedPair = null; hubPlanLoadFailed = false; return; }
   hubKey = { platform: ch.platform, accId: ch.accId, sym };
   hubSavedPair = ch.acc.pairs ? ch.acc.pairs[sym] : null;
   const base = ch.platform === 'okx' ? `/api/okx/accounts/${ch.accId}/pairs/${sym}` : `/api/accounts/${ch.accId}/pairs/${sym}`;
-  let saved = null;
-  try { saved = await api(base + '/plan'); } catch (e) { /* shown below */ }
+  // The saved plan is read up to 3 times. If it still cannot be read, that is an ERROR, not "no plan":
+  // the screen says so in red and Save / Execute stay blocked, so an empty form can never replace a real plan.
+  let saved = null, loadErr = null;
+  hubPlanLoadFailed = false;
+  for (let i = 0; i < 3; i++) {
+    try { saved = await api(base + '/plan'); loadErr = null; break; }
+    catch (e) { loadErr = e; await new Promise(r => setTimeout(r, 700)); }
+  }
   const st = document.getElementById('hub-state');
+  if (loadErr) {
+    hubPlanLoadFailed = true;
+    st.innerHTML = '<span style="color:#ff8a8a;"><b>Could not read the saved plan of ' + hubEsc(sym) + '</b> (' + hubEsc(String(loadErr.message || loadErr).slice(0, 160)) +
+      '). This is NOT a pair without a plan. Nothing was changed and Save / Execute are blocked. Choose the pair again to retry.</span>';
+    hubRefresh();
+    return;
+  }
   if (saved && saved.plan) {
     hubFill(saved.plan);
+    try { hubBaseline = { plan: hubBuildPlan(), tf: hubValue(hubField('timeframe')) }; } catch (e) { hubBaseline = null; }
     st.textContent = 'Saved plan: ' + saved.summary;
   } else {
     // no plan on this pair: what is typed stays; the pair's own timeframe / margin mode are shown
@@ -4227,9 +4301,26 @@ function hubStartAsResultText(r) {
   return L.join('\n');
 }
 
+// Review, "what you changed": the plan lines as loaded versus the plan lines now (nothing here saves anything).
+function hubChangesHtml(plan, tf) {
+  if (!hubBaseline) return '';
+  const was = hubSummaryLines(hubBaseline.plan), now = hubSummaryLines(plan);
+  const gone = was.filter(x => !now.includes(x)), added = now.filter(x => !was.includes(x));
+  const tfChanged = hubBaseline.tf && tf && hubBaseline.tf !== tf;
+  let h = '<div style="margin-top:12px; padding:10px; border:1px solid #2b6ad8; border-radius:8px;"><div style="font-weight:700; margin-bottom:6px;">What you changed</div>';
+  if (!gone.length && !added.length && !tfChanged) {
+    h += '<div class="sub">Nothing. This is the same as the running plan.</div>';
+  } else {
+    if (tfChanged) h += `<div style="font-size:13px;">Timeframe: <span style="color:#ff8a8a;">${hubEsc(hubBaseline.tf)}</span> → <span style="color:#6fe39a;">${hubEsc(tf)}</span></div>`;
+    gone.forEach(x => { h += `<div style="font-size:13px; color:#ff8a8a;">was: ${hubEsc(x)}</div>`; });
+    added.forEach(x => { h += `<div style="font-size:13px; color:#6fe39a;">now: ${hubEsc(x)}</div>`; });
+  }
+  return h + '</div>';
+}
 async function hubSave(mode) {
   const msg = document.getElementById('hub-msg');
   if (!hubKey) { msg.className = 'msg err'; msg.textContent = 'Choose the account and the pair first (Pair).'; return; }
+  if (hubPlanLoadFailed) { msg.className = 'msg err'; msg.textContent = 'The saved plan of this pair could not be read, so nothing is saved. Choose the pair again to retry.'; return; }
   const plan = hubBuildPlan();
   const tf = hubValue(hubField('timeframe'));
   if (!tf) { msg.className = 'msg err'; msg.textContent = 'Pick the timeframe first (Pair).'; return; }
@@ -4262,6 +4353,8 @@ async function hubSave(mode) {
   document.getElementById('hub-review-apply').textContent = exec ? 'Confirm, save and START trading' : 'Confirm and save';
   document.getElementById('hub-review-body').innerHTML =
     `<div class="sub">${hubKey.platform === 'okx' ? 'OKX' : 'Binance'} · ${hubEsc(hubKey.sym)} · timeframe <b>${hubEsc(tf)}</b></div>` +
+    hubChangesHtml(plan, tf) +
+    '<div class="sub" style="margin-top:12px;"><b>The whole plan after saving</b></div>' +
     '<ul style="margin:8px 0 0 18px; line-height:1.7; font-size:13px;">' + hubSummaryLines(plan).map(x => `<li>${hubEsc(x)}</li>`).join('') + '</ul>' +
     '<p class="sub" style="margin-top:12px;">' + (open ? 'A trade is open: choose below when the changes apply.' : 'If a trade is open, the new plan starts after it closes.') + ' A flip never uses it half way: it closes, goes flat, checks the rules, then follows them.'
     + (exec ? ' Execute starts this pair now (real orders on a live account).' : '') + '</p>';
@@ -4664,7 +4757,7 @@ const HUB_PRESETS = hubDeepFreeze([
       ind: { mx: { entry: true, modes: ['MA 1 above / below MA 2'] } },
     } },
   { id: 'ultimate_supertrend', name: 'Ultimate Super Trend',
-    about: 'Rule choices AND the numbers. Only the timeframe is left for you.',
+    about: 'Rule choices AND the numbers. Only the chart timeframe is left for you.',
     lines: [
       'Chart type: Candles. Timeframe: left as the pair has it (you key it in, 8H).',
       'Indicator: Supertrend only, ATR length 14, Factor 5.25, condition "Trend direction", used in ENTRY and in FLIP. It is the Main for ENTRY and for FLIP. Indicator Combination: ALL.',
@@ -4674,7 +4767,8 @@ const HUB_PRESETS = hubDeepFreeze([
       'Max Loss per Trade: picked, 15 % of entry amount.',
       'Enter with what is available (if the balance is short): ticked.',
       'Shadow mode: OFF (nobody can know if the next trade is a profit or a loss; the divergence exit is the better exit). You can still tick it.',
-      'Not picked: Hold rule, Trailing Stop, Break-Even, Take profit, Exit when, Cooldown after a loss, Loss limit. Stop Loss: stays in the menu as always, "Measured on" left empty = no Stop Loss (Max Loss is the stop).',
+      'Exit when: ON. Signal: Divergence. RSI only, timeframe 3d, length 14, pivot 5, look-back 60. A divergence stays valid 9 chart candles. After the close: wait for a fresh signal. Change the timeframe (and the valid candles) yourself if you use another one.',
+      'Not picked: Hold rule, Trailing Stop, Break-Even, Take profit, Cooldown after a loss, Loss limit. Stop Loss: stays in the menu as always, "Measured on" left empty = no Stop Loss (Max Loss is the stop).',
       'Numbers: all keyed in as above. Only the timeframe is yours to key in.',
     ],
     plan: {
@@ -4694,7 +4788,8 @@ const HUB_PRESETS = hubDeepFreeze([
       trail: { on: false },
       be: { on: false },
       tp: { on: false },
-      exit_when: { on: false },
+      exit_when: { on: true, signal: 'Divergence (RSI / MFI / CCI / MACD / Stochastic / OBV / CMO, set below)', after: 'Close and wait for a fresh signal',
+                   div: { combine: 'ANY', keep: 9, rsi: { on: true, tf: '3d', length: 14, pivot: 5, lookback: 60 }, mfi: { on: false }, cci: { on: false } } },
       cooldown: { on: false },
       loss_limit: { on: false },
       shadow: { on: false },

@@ -49,15 +49,15 @@ class AccountUpdate(BaseModel):
     withdraw_alert_threshold: float | None = Field(None, gt=0)
 
 
-# OKX timeframes this bot allows: only candles OKX publishes natively.
-# Mapped to OKX's own bar codes in okx_futures.OKX_BAR_MAP.
-OKX_VALID_TIMEFRAMES = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"}
+# OKX timeframes this bot allows: the candles OKX publishes natively, plus 8h (OKX has no 8H candle: the bot
+# builds it from two 4H candles, okx_futures.build_8h_from_4h). Native ones map to OKX bar codes in okx_futures.OKX_BAR_MAP.
+OKX_VALID_TIMEFRAMES = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d"}   # 8h: built from two 4h candles (okx_futures.build_8h_from_4h)
 
 
 def _validate_okx_timeframe(v: str) -> str:
     if v not in OKX_VALID_TIMEFRAMES:
         raise ValueError(f"OKX timeframe must be one of {sorted(OKX_VALID_TIMEFRAMES)} "
-                         f"(OKX has no 8h candle), got {v!r}")
+                         f"got {v!r}")
     return v
 
 

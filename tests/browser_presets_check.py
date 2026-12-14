@@ -448,9 +448,16 @@ def main():
               on("stop_on") and val("stop_basis") == "% of entry amount" and val("stop_pct") == "15" and on("short_enter") and val("short_buffer") == "")
         check("Ultimate Super Trend: Fresh Reversal ticked, No Mid-Trend Re-entry ticked, flip boxes Yes",
               on("wfr") and on("reentry") and on("flip_same_entry") and on("flip_same_hold") and on("flip_same_wait"))
-        check("Ultimate Super Trend: Hold rule, Trailing, BE, TP, Exit when, Cooldown, Loss limit all off; Stop Loss 'Measured on' empty (no SL)",
-              not any(on(x) for x in ("hold_on", "trail_on", "be_on", "tp_on", "exit_on", "cooldown_on", "loss_on")) and val("sl_basis") == "",
-              str([x for x in ("hold_on", "trail_on", "be_on", "tp_on", "exit_on", "cooldown_on", "loss_on") if on(x)]))
+        check("Ultimate Super Trend: Hold rule, Trailing, BE, TP, Cooldown, Loss limit all off; Stop Loss 'Measured on' empty (no SL)",
+              not any(on(x) for x in ("hold_on", "trail_on", "be_on", "tp_on", "cooldown_on", "loss_on")) and val("sl_basis") == "",
+              str([x for x in ("hold_on", "trail_on", "be_on", "tp_on", "cooldown_on", "loss_on") if on(x)]))
+        check("Ultimate Super Trend: Exit when ON, Divergence, wait for a fresh signal",
+              on("exit_on") and val("exit_signal").startswith("Divergence") and val("exit_after") == "Close and wait for a fresh signal",
+              val("exit_signal") + " | " + val("exit_after"))
+        check("Ultimate Super Trend: Exit when RSI only, 3d, length 14, pivot 5, look-back 60, valid 9",
+              on("exdiv_rsi_on") and val("exdiv_rsi_tf") == "3d" and val("exdiv_rsi_length") == "14" and val("exdiv_rsi_pivot") == "5"
+              and val("exdiv_rsi_lookback") == "60" and val("exdiv_keep") == "9" and not on("exdiv_mfi_on") and not on("exdiv_cci_on"),
+              " ".join(val(x) for x in ("exdiv_rsi_tf", "exdiv_rsi_length", "exdiv_rsi_pivot", "exdiv_rsi_lookback", "exdiv_keep")))
         check("Ultimate Super Trend: Shadow is OFF (owner 2026-11-19)", not on("shadow_on"))
         check("Ultimate Super Trend: nothing left over from MA 1 over MA 2", not on("mx_entry") and val("ma1_type") == "" and val("ma2_type") == "")
 
