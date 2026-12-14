@@ -51,7 +51,7 @@ VALID_TIMEFRAMES = {
     "1h", "2h", "4h", "6h", "8h", "12h",
     "1d", "3d", "1w", "1M",
 }
-OKX_VALID_TIMEFRAMES = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d"}
+OKX_VALID_TIMEFRAMES = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d"}   # 8h: built from two 4h candles (okx_futures.build_8h_from_4h)
 TRIGGER_PX_TYPES = {"mark", "last", "index"}
 
 # There are NO starter values: a first install is entirely BLANK. The owner fills in every field and presses Confirm.

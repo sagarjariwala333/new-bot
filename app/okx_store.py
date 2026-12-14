@@ -55,7 +55,8 @@ class OKXPairConfig:
     symbol: str                     # OKX instId format, e.g. "BTC-USDT-SWAP" - NOT Binance's "BTCUSDT"
     enabled: bool = False
     # Candle timeframe - blank until entered. OKX publishes only native
-    # candles (see okx_futures.py OKX_BAR_MAP); stored in the same "12h"
+    # candles (see okx_futures.py OKX_BAR_MAP) - except "8h", which the adapter
+    # builds from two 4H candles; stored in the same "12h"
     # style as Binance, the adapter sends OKX's UTC-aligned bar code.
     timeframe: str | None = None
 

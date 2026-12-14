@@ -183,9 +183,10 @@ class TestValidation(unittest.TestCase):
 
     def test_timeframe_sets_differ_by_platform(self):
         self.assertEqual(self.v("timeframe", "8h", "binance"), "8h")
-        with self.assertRaises(ds.SettingsError):
-            self.v("timeframe", "8h", "okx")
+        self.assertEqual(self.v("timeframe", "8h", "okx"), "8h")      # OKX 8h: built from two 4h candles (2026-11-25)
         self.assertEqual(self.v("timeframe", "12h", "okx"), "12h")
+        with self.assertRaises(ds.SettingsError):
+            self.v("timeframe", "7h", "okx")
         with self.assertRaises(ds.SettingsError):
             self.v("timeframe", "7h", "binance")
 

@@ -135,14 +135,17 @@ class OKXPositionLimitError(OKXAPIError):
 # BASE V3 (2026-09-28): OKX bar codes. The bot stores timeframes Binance-style
 # ("12h"); OKX expects its own codes. 6H/12H/1D use OKX's UTC-aligned
 # variants so candles line up with TradingView's OKX candles (00:00 UTC
-# boundaries). OKX publishes NO 8H candle - 8h is intentionally absent (the
-# dashboard/API refuse it for OKX; nothing is ever built by joining candles).
+# boundaries). OKX publishes NO 8H candle, so "8h" is not in this map: the bot
+# BUILDS it from two native 4H candles (owner 2026-11-25, see build_8h_from_4h
+# below). Every other timeframe is a native OKX candle, never joined.
 OKX_BAR_MAP = {
     "1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m", "30m": "30m",
     "1h": "1H", "2h": "2H", "4h": "4H",
     "6h": "6Hutc", "12h": "12Hutc", "1d": "1Dutc", "2d": "2Dutc", "3d": "3Dutc", "5d": "5Dutc", "1w": "1Wutc", "1M": "1Mutc",     # 3d / 1w: divergence oscillators (2026-11-17)
 }
 OKX_MAX_CANDLES_PER_REQUEST = 300
+FOUR_H_MS = 14_400_000
+EIGHT_H_MS = 28_800_000
 
 
 def okx_bar(interval: str) -> str:
@@ -150,6 +153,50 @@ def okx_bar(interval: str) -> str:
         return OKX_BAR_MAP[interval]
     except KeyError:
         raise ValueError(f"OKX has no {interval!r} candle - allowed: {sorted(OKX_BAR_MAP)}")
+
+
+def build_8h_from_4h(rows_4h: list[list], limit: int) -> list[list]:
+    """OKX has no 8H candle. This joins the native 4H candles (oldest-first, the normalized 12-column rows) into 8H
+    candles that start at 00:00 / 08:00 / 16:00 UTC - the same 8H candles as Binance and TradingView.
+    8H candle = open of its first 4H, highest high, lowest low, close of its last 4H, total volume.
+    The LAST row may be the still-forming 8H candle (one or two 4H candles): the bot drops its last row as the
+    forming candle, exactly as it does for a native candle.
+    Safety (no guessing): a 4H candle that is not on a 4H boundary, or a missing 4H candle inside an 8H candle
+    (other than the very first and the very last 8H candle), raises an error so no signal is ever built on a
+    wrong candle. A first 8H candle with only its second half (the history simply starts there) is left out."""
+    groups: dict[int, list[list]] = {}
+    order: list[int] = []
+    for r in rows_4h:
+        t = int(r[0])
+        if t % FOUR_H_MS != 0:
+            raise RuntimeError(f"OKX 4h candle at {t} is not on a 4-hour boundary - cannot build an 8h candle from it.")
+        start = t - (t % EIGHT_H_MS)
+        if start not in groups:
+            groups[start] = []
+            order.append(start)
+        groups[start].append(r)
+    out: list[list] = []
+    for i, start in enumerate(order):
+        g = groups[start]
+        is_first, is_last = i == 0, i == len(order) - 1
+        if len(g) < 2:
+            if is_last:
+                if int(g[0][0]) != start:              # a lone last 4H must be the FIRST half of its 8H candle
+                    raise RuntimeError(f"OKX 4h candle missing inside the 8h candle starting at {start} - cannot build it.")
+                # else: the forming 8H candle, only its first 4H exists so far
+            elif is_first and int(g[0][0]) == start + FOUR_H_MS:
+                continue                               # the history starts in the middle of this 8H candle
+            else:
+                raise RuntimeError(f"OKX 4h candle missing inside the 8h candle starting at {start} - cannot build it.")
+        if len(g) == 2 and (int(g[0][0]) != start or int(g[1][0]) != start + FOUR_H_MS):
+            raise RuntimeError(f"OKX 4h candles inside the 8h candle starting at {start} are not consecutive.")
+        hi = max(g, key=lambda x: float(x[2]))[2]
+        lo = min(g, key=lambda x: float(x[3]))[3]
+        vol = repr(sum(float(x[5]) for x in g))
+        out.append([int(start), g[0][1], hi, lo, g[-1][4], vol,
+                    int(start),                         # close_time placeholder, never read downstream (as for native rows)
+                    "0", 0, "0", "0", "0"])
+    return out[-limit:]
 
 
 @dataclass
@@ -410,6 +457,14 @@ class OKXFuturesClient(BaseExchangeAdapter):
 
     # ---------------------------------------------------------------- market data
     async def get_klines(self, symbol: str, interval: str, limit: int = 500) -> list[list]:
+        """OKX has no 8H candle: "8h" is built from two native 4H candles (build_8h_from_4h). Every other
+        timeframe is a native OKX candle (see _get_native_klines). Same row shape either way."""
+        if interval == "8h":
+            rows_4h = await self._get_native_klines(symbol, "4h", limit=limit * 2 + 2)
+            return build_8h_from_4h(rows_4h, limit)
+        return await self._get_native_klines(symbol, interval, limit)
+
+    async def _get_native_klines(self, symbol: str, interval: str, limit: int = 500) -> list[list]:
         """Returns candles oldest-first, matching BaseExchangeAdapter's
         contract.
 
