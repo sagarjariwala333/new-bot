@@ -1191,8 +1191,10 @@ def plan_summary(plan: dict) -> str:
     ind = plan["ind"]
     e = [BLOCK_TITLES[b] for b in BLOCKS if (ind.get(b) or {}).get("entry")]
     f = [BLOCK_TITLES[b] for b in BLOCKS if (ind.get(b) or {}).get("flip")]
-    ce = f"At least {plan['entry_min']:g}" if plan['combine_entry'] == COMBINE_ATLEAST else plan['combine_entry']
-    cf = f"At least {plan['flip_min']:g}" if plan['combine_flip'] == COMBINE_ATLEAST else plan['combine_flip']
+    ce_val = plan.get("combine_entry", COMBINE_ALL)
+    cf_val = plan.get("combine_flip", COMBINE_ALL)
+    ce = f"At least {plan.get('entry_min', 1):g}" if ce_val == COMBINE_ATLEAST else ce_val
+    cf = f"At least {plan.get('flip_min', 1):g}" if cf_val == COMBINE_ATLEAST else cf_val
     me = f" | ENTRY main: {BLOCK_TITLES[plan['main_entry']]}" if plan.get("main_entry") in BLOCK_TITLES else ""
     mf = f" | FLIP main: {BLOCK_TITLES[plan['main_flip']]}" if plan.get("main_flip") in BLOCK_TITLES else ""
     sr = plan.get("sr") or {}
