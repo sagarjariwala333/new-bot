@@ -542,6 +542,7 @@
       <button id="hub-lib-open-btn" type="button" class="ghost">Library</button><span data-ih="lib.open"></span>
       <button id="hub-preset-open-btn" type="button" class="ghost">Presets</button><span data-ih="preset.open"></span>
       <button id="hub-lossbox-open-btn" type="button" class="ghost">Loss limits</button><span data-ih="lossbox.open"></span>
+      <button id="hub-starter-fill-btn" type="button" class="ghost">Fill Starter Defaults</button>
     </div>
   </div>
   <div id="hub-form" style="display:none;">
@@ -4874,6 +4875,49 @@ function presetLoad(id) {
     });
 }
 document.getElementById('hub-preset-open-btn').onclick = presetOpen;
+document.getElementById('hub-starter-fill-btn').onclick = function () {
+  const m = document.getElementById('hub-msg');
+  if (!hubKey) {
+    m.className = 'msg err';
+    m.textContent = 'Choose the account above and the pair in "Pair" first, then click Fill Starter Defaults.';
+    return;
+  }
+  const starter = {
+    name: 'Starter Trend (EMA Cross)',
+    plan: {
+      chart_type: 'Candles',
+      ind: {
+        ma1: { timeframe: 'Chart', type: 'EMA', length: 21, modes: ['MA rising / falling'], n: 1 },
+        ma2: { timeframe: 'Chart', type: 'EMA', length: 55, modes: ['MA rising / falling'], n: 1 },
+        mx: { entry: true, timeframe: 'Chart', modes: ['MA 1 above / below MA 2'], n: 1 },
+        adx: { timeframe: 'Chart', di_length: 14, smoothing: 14, level: 20 },
+      },
+      combine_entry: 'ALL',
+      flip_rules: { same_entry: true, same_hold: true, same_wait: true },
+      hold: { on: true, adx_level: 25 },
+      entry_wait: 0,
+      wait_first_reversal: true,
+      allow_reentry: false,
+      sizing: {
+        method: 'Allocation % of balance',
+        alloc_pct: 10,
+        leverage: 2,
+        stop_on: true,
+        stop_basis: '% of available balance',
+        stop_pct: 3,
+      },
+      sl: { basis: '% of ATR', value: 200, atr_length: 14 },
+      trail: { on: true, type: 'Signal candle high / low +/- ATR', value: 150, atr_length: 14, candle_start: 'Tighter than the Stop Loss' },
+    },
+  };
+  hubApplyPreset(starter);
+  for (const fn of HUB_FUNCS) {
+    if (hubUi.picked[fn.id]) hubUi.visited[fn.id] = true;
+  }
+  hubRefresh();
+  m.className = 'msg ok';
+  m.textContent = `Starter defaults filled for ${hubKey.sym}. Review any tab if needed, then click Save (or Execute).`;
+};
 
 // ---------------------------------------------------------------- LOSS LIMITS box: account and all accounts (2026-11-01)
 function lossNum(v) { return (v === null || v === undefined) ? '' : String(v); }
